@@ -1,0 +1,13 @@
+node_modules
+services/*/node_modules
+shared/node_modules
+frontend/node_modules
+frontend/dist
+.git
+.gitignore
+*.md
+.env*
+.vscode
+coverage
+uploads/*
+!uploads/.gitkeep

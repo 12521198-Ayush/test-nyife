@@ -1,0 +1,11 @@
+{
+  "name": "@nyife/shared",
+  "version": "1.0.0",
+  "main": "index.js",
+  "license": "MIT",
+  "dependencies": {
+    "winston": "^3.11.0",
+    "joi": "^17.11.0",
+    "uuid": "^9.0.0"
+  }
+}

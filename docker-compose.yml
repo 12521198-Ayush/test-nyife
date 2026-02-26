@@ -1,0 +1,542 @@
+services:
+  # ══════════════════════════════════════════
+  # INFRASTRUCTURE
+  # ══════════════════════════════════════════
+
+  mysql:
+    image: mysql:8.0
+    container_name: nyife-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-root_secret}
+      MYSQL_USER: ${DB_USER:-nyife}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-nyife_secret}
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./scripts/init-databases.sql:/docker-entrypoint-initdb.d/init-databases.sql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${DB_ROOT_PASSWORD:-root_secret}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    networks:
+      - nyife
+
+  redis:
+    image: redis:7-alpine
+    container_name: nyife-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    networks:
+      - nyife
+
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.5.0
+    container_name: nyife-zookeeper
+    restart: unless-stopped
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+    healthcheck:
+      test: ["CMD", "echo", "ruok", "|", "nc", "localhost", "2181"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - nyife
+
+  kafka:
+    image: confluentinc/cp-kafka:7.5.0
+    container_name: nyife-kafka
+    restart: unless-stopped
+    depends_on:
+      zookeeper:
+        condition: service_healthy
+    ports:
+      - "9092:9092"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:29092,PLAINTEXT_HOST://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+    healthcheck:
+      test: ["CMD", "kafka-broker-api-versions", "--bootstrap-server", "localhost:9092"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+      start_period: 30s
+    networks:
+      - nyife
+
+  # ══════════════════════════════════════════
+  # MICROSERVICES
+  # ══════════════════════════════════════════
+
+  api-gateway:
+    build:
+      context: .
+      dockerfile: services/Dockerfile
+      args:
+        BUILD_SERVICE: api-gateway
+    container_name: nyife-api-gateway
+    restart: unless-stopped
+    ports:
+      - "${API_GATEWAY_PORT:-3000}:${API_GATEWAY_PORT:-3000}"
+    env_file: .env
+    environment:
+      - PORT=${API_GATEWAY_PORT:-3000}
+      - GATEWAY_PORT=${API_GATEWAY_PORT:-3000}
+      - AUTH_SERVICE_HOST=auth-service
+      - USER_SERVICE_HOST=user-service
+      - ORGANIZATION_SERVICE_HOST=organization-service
+      - SUBSCRIPTION_SERVICE_HOST=subscription-service
+      - WALLET_SERVICE_HOST=wallet-service
+      - PAYMENT_SERVICE_HOST=payment-service
+      - CONTACT_SERVICE_HOST=contact-service
+      - WHATSAPP_SERVICE_HOST=whatsapp-service
+      - TEMPLATE_SERVICE_HOST=template-service
+      - MESSAGE_SERVICE_HOST=message-service
+      - CHAT_SERVICE_HOST=chat-service
+      - CAMPAIGN_SERVICE_HOST=campaign-service
+      - AUTOMATION_SERVICE_HOST=automation-service
+      - NOTIFICATION_SERVICE_HOST=notification-service
+      - SUPPORT_SERVICE_HOST=support-service
+      - ANALYTICS_SERVICE_HOST=analytics-service
+      - ADMIN_SERVICE_HOST=admin-service
+    depends_on:
+      redis:
+        condition: service_healthy
+    networks:
+      - nyife
+
+  auth-service:
+    build:
+      context: .
+      dockerfile: services/Dockerfile
+      args:
+        BUILD_SERVICE: auth-service
+    container_name: nyife-auth-service
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      - PORT=${AUTH_SERVICE_PORT:-3001}
+      - AUTH_SERVICE_PORT=${AUTH_SERVICE_PORT:-3001}
+      - DB_NAME=nyife_auth
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    networks:
+      - nyife
+
+  user-service:
+    build:
+      context: .
+      dockerfile: services/Dockerfile
+      args:
+        BUILD_SERVICE: user-service
+    container_name: nyife-user-service
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      - PORT=${USER_SERVICE_PORT:-3002}
+      - USER_SERVICE_PORT=${USER_SERVICE_PORT:-3002}
+      - DB_NAME=nyife_user
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    networks:
+      - nyife
+
+  organization-service:
+    build:
+      context: .
+      dockerfile: services/Dockerfile
+      args:
+        BUILD_SERVICE: organization-service
+    container_name: nyife-organization-service
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      - PORT=${ORGANIZATION_SERVICE_PORT:-3003}
+      - ORGANIZATION_SERVICE_PORT=${ORGANIZATION_SERVICE_PORT:-3003}
+      - DB_NAME=nyife_organization
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    networks:
+      - nyife
+
+  subscription-service:
+    build:
+      context: .
+      dockerfile: services/Dockerfile
+      args:
+        BUILD_SERVICE: subscription-service
+    container_name: nyife-subscription-service
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      - PORT=${SUBSCRIPTION_SERVICE_PORT:-3004}
+      - SUBSCRIPTION_SERVICE_PORT=${SUBSCRIPTION_SERVICE_PORT:-3004}
+      - DB_NAME=nyife_subscription
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    networks:
+      - nyife
+
+  wallet-service:
+    build:
+      context: .
+      dockerfile: services/Dockerfile
+      args:
+        BUILD_SERVICE: wallet-service
+    container_name: nyife-wallet-service
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      - PORT=${WALLET_SERVICE_PORT:-3005}
+      - WALLET_SERVICE_PORT=${WALLET_SERVICE_PORT:-3005}
+      - DB_NAME=nyife_wallet
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    networks:
+      - nyife
+
+  payment-service:
+    build:
+      context: .
+      dockerfile: services/Dockerfile
+      args:
+        BUILD_SERVICE: payment-service
+    container_name: nyife-payment-service
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      - PORT=${PAYMENT_SERVICE_PORT:-3006}
+      - PAYMENT_SERVICE_PORT=${PAYMENT_SERVICE_PORT:-3006}
+      - DB_NAME=nyife_payment
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    networks:
+      - nyife
+
+  contact-service:
+    build:
+      context: .
+      dockerfile: services/Dockerfile
+      args:
+        BUILD_SERVICE: contact-service
+    container_name: nyife-contact-service
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      - PORT=${CONTACT_SERVICE_PORT:-3007}
+      - CONTACT_SERVICE_PORT=${CONTACT_SERVICE_PORT:-3007}
+      - DB_NAME=nyife_contact
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    networks:
+      - nyife
+
+  whatsapp-service:
+    build:
+      context: .
+      dockerfile: services/Dockerfile
+      args:
+        BUILD_SERVICE: whatsapp-service
+    container_name: nyife-whatsapp-service
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      - PORT=${WHATSAPP_SERVICE_PORT:-3008}
+      - WHATSAPP_SERVICE_PORT=${WHATSAPP_SERVICE_PORT:-3008}
+      - DB_NAME=nyife_whatsapp
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    networks:
+      - nyife
+
+  template-service:
+    build:
+      context: .
+      dockerfile: services/Dockerfile
+      args:
+        BUILD_SERVICE: template-service
+    container_name: nyife-template-service
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      - PORT=${TEMPLATE_SERVICE_PORT:-3009}
+      - TEMPLATE_SERVICE_PORT=${TEMPLATE_SERVICE_PORT:-3009}
+      - DB_NAME=nyife_template
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    networks:
+      - nyife
+
+  message-service:
+    build:
+      context: .
+      dockerfile: services/Dockerfile
+      args:
+        BUILD_SERVICE: message-service
+    container_name: nyife-message-service
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      - PORT=${MESSAGE_SERVICE_PORT:-3010}
+      - MESSAGE_SERVICE_PORT=${MESSAGE_SERVICE_PORT:-3010}
+      - DB_NAME=nyife_message
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    networks:
+      - nyife
+
+  chat-service:
+    build:
+      context: .
+      dockerfile: services/Dockerfile
+      args:
+        BUILD_SERVICE: chat-service
+    container_name: nyife-chat-service
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      - PORT=${CHAT_SERVICE_PORT:-3011}
+      - CHAT_SERVICE_PORT=${CHAT_SERVICE_PORT:-3011}
+      - DB_NAME=nyife_chat
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    networks:
+      - nyife
+
+  campaign-service:
+    build:
+      context: .
+      dockerfile: services/Dockerfile
+      args:
+        BUILD_SERVICE: campaign-service
+    container_name: nyife-campaign-service
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      - PORT=${CAMPAIGN_SERVICE_PORT:-3012}
+      - CAMPAIGN_SERVICE_PORT=${CAMPAIGN_SERVICE_PORT:-3012}
+      - DB_NAME=nyife_campaign
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    networks:
+      - nyife
+
+  automation-service:
+    build:
+      context: .
+      dockerfile: services/Dockerfile
+      args:
+        BUILD_SERVICE: automation-service
+    container_name: nyife-automation-service
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      - PORT=${AUTOMATION_SERVICE_PORT:-3013}
+      - AUTOMATION_SERVICE_PORT=${AUTOMATION_SERVICE_PORT:-3013}
+      - DB_NAME=nyife_automation
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    networks:
+      - nyife
+
+  notification-service:
+    build:
+      context: .
+      dockerfile: services/Dockerfile
+      args:
+        BUILD_SERVICE: notification-service
+    container_name: nyife-notification-service
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      - PORT=${NOTIFICATION_SERVICE_PORT:-3014}
+      - NOTIFICATION_SERVICE_PORT=${NOTIFICATION_SERVICE_PORT:-3014}
+      - DB_NAME=nyife_notification
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    networks:
+      - nyife
+
+  support-service:
+    build:
+      context: .
+      dockerfile: services/Dockerfile
+      args:
+        BUILD_SERVICE: support-service
+    container_name: nyife-support-service
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      - PORT=${SUPPORT_SERVICE_PORT:-3015}
+      - SUPPORT_SERVICE_PORT=${SUPPORT_SERVICE_PORT:-3015}
+      - DB_NAME=nyife_support
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    networks:
+      - nyife
+
+  analytics-service:
+    build:
+      context: .
+      dockerfile: services/Dockerfile
+      args:
+        BUILD_SERVICE: analytics-service
+    container_name: nyife-analytics-service
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      - PORT=${ANALYTICS_SERVICE_PORT:-3016}
+      - ANALYTICS_SERVICE_PORT=${ANALYTICS_SERVICE_PORT:-3016}
+      - DB_NAME=nyife_analytics
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    networks:
+      - nyife
+
+  admin-service:
+    build:
+      context: .
+      dockerfile: services/Dockerfile
+      args:
+        BUILD_SERVICE: admin-service
+    container_name: nyife-admin-service
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      - PORT=${ADMIN_SERVICE_PORT:-3017}
+      - ADMIN_SERVICE_PORT=${ADMIN_SERVICE_PORT:-3017}
+      - DB_NAME=nyife_admin
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    networks:
+      - nyife
+
+  # ══════════════════════════════════════════
+  # FRONTEND
+  # ══════════════════════════════════════════
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: nyife-frontend
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    depends_on:
+      - api-gateway
+    networks:
+      - nyife
+
+# ══════════════════════════════════════════
+# NETWORKS & VOLUMES
+# ══════════════════════════════════════════
+
+networks:
+  nyife:
+    driver: bridge
+
+volumes:
+  mysql_data:
+    driver: local

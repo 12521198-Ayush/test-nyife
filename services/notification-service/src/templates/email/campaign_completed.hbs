@@ -1,0 +1,33 @@
+{{#> base}}
+{{#*inline "body"}}
+<h2 style="margin: 0 0 16px 0; color: #333333;">Campaign Completed 📊</h2>
+
+<p>Hi {{name}},</p>
+
+<p>Your campaign <strong>"{{campaignName}}"</strong> has been completed. Here's a summary:</p>
+
+<table width="100%" cellpadding="0" cellspacing="0" style="margin: 16px 0; border-collapse: collapse;">
+  <tr>
+    <td style="padding: 12px 16px; border-bottom: 1px solid #eee; color: #666;">Total Sent</td>
+    <td style="padding: 12px 16px; border-bottom: 1px solid #eee; font-weight: 600; text-align: right;">{{totalSent}}</td>
+  </tr>
+  <tr>
+    <td style="padding: 12px 16px; border-bottom: 1px solid #eee; color: #666;">Delivered</td>
+    <td style="padding: 12px 16px; border-bottom: 1px solid #eee; font-weight: 600; text-align: right; color: #25D366;">{{delivered}}</td>
+  </tr>
+  <tr>
+    <td style="padding: 12px 16px; border-bottom: 1px solid #eee; color: #666;">Read</td>
+    <td style="padding: 12px 16px; border-bottom: 1px solid #eee; font-weight: 600; text-align: right; color: #2196F3;">{{read}}</td>
+  </tr>
+  <tr>
+    <td style="padding: 12px 16px; border-bottom: 1px solid #eee; color: #666;">Failed</td>
+    <td style="padding: 12px 16px; border-bottom: 1px solid #eee; font-weight: 600; text-align: right; color: #f44336;">{{failed}}</td>
+  </tr>
+</table>
+
+<p style="text-align: center;">
+  <a href="{{appUrl}}/campaigns/{{campaignId}}" class="btn">View Campaign Report</a>
+</p>
+
+<p>Best regards,<br/>The Nyife Team</p>
+{{/inline}}
